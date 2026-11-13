@@ -917,6 +917,8 @@ def run(only: list[str] | None = None, workers: int = 4, monthly: bool = True, p
     print(f"[DQ] qua critical: {_rate(docs, 'passed_critical')}; ô trusted: {_trusted(docs)}")
     print(f"[DQ] B01 cân đối: {summary['b01']}; BCTC qua DQ: {summary['passed']}/{summary['total']}; "
           f"báo cáo tháng đúng kỳ: {summary['mo_ok']}/{summary['mo_total']}; ô chờ xác nhận: {stats['pending']}")
+    n = len(docs) or 1
+    summary.update({f"critical_{st}": sum(bool(d[f"passed_critical_{st}"]) for d in docs) / n for st in ("b01", "b02", "b03")})
     return summary
 
 

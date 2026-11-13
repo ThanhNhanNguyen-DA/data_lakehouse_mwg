@@ -129,3 +129,20 @@ Mỗi mục: quyết định, lý do, cách đảo lại nếu cần.
 - **Khóa chung cho mọi entrypoint** (`src/common/lock.py`); `run_pipeline` gọi thẳng `run()` các bước bên trong khi đang
   giữ khóa. Công cụ chỉ đọc (`review_overrides`, `demo_time_travel` ghi thư mục tạm, `screenshot_dashboard`) không khóa.
 
+## Quyết định 13/11/2026 (chiều): B03 vào Gold, vận hành Lakehouse
+
+- **B03 trong dim_account** dựng từ mẫu B03-DN/HN **phương pháp gián tiếp** của TT202 PL1 (MWG lập B03 gián tiếp: mã
+  01 lợi nhuận trước thuế, 02 khấu hao...; mẫu trực tiếp đứng trước trong cùng văn bản bị bỏ qua). `sign = 1` cho mọi mã
+  (giữ dấu in: dòng chi in âm trong ngoặc), cha theo công thức in (20/30/40 -> 50, 50/60/61 -> 70).
+- **Critical B03** = hai phương trình in trên mẫu + kiểm chéo tiền với B01 cùng báo cáo: cột kỳ này 70 = B01 110 cuối
+  kỳ, 60 = B01 110 đầu năm (cột B03 kỳ này luôn là lũy kế từ đầu năm); BCTC năm/Q4 thêm cột năm trước 70 = B01 110 đầu
+  năm. Cột năm trước của BCTC quý không có B01 cùng ngày nên chỉ kiểm phương trình. Chặn Gold theo (B03, cột).
+- **B03 TT99 (2026) chưa vào Gold**: mẫu B03 TT99 chưa chép từ `docs/reference` (bản scan) nên chưa có bảng map mã.
+- **B03 được xác nhận chéo giữa tài liệu** như B01/B02 (cột năm trước của báo cáo năm sau khớp số gốc).
+- **`pipeline_runs`** chỉ ghi lượt `run_pipeline.py` (kể cả lượt không có tài liệu mới, thiếu Bronze, lỗi); lệnh chạy
+  riêng từng bước không ghi. Bảng nằm ở `data/silver/_meta`, được commit (workflow thêm vào bước commit).
+- **Contract** kiểm kiểu Polars chính xác, cột nullable: false không có null, khóa duy nhất; nullable chọn tay theo nghĩa
+  (khóa + cột bắt buộc), không suy từ dữ liệu hiện có.
+- **Bảo trì Delta không tự chạy trong pipeline/CI**: chạy tay `tools/maintain_delta.py` (retention 30 ngày) để không
+  làm mất time travel ngoài ý muốn.
+
