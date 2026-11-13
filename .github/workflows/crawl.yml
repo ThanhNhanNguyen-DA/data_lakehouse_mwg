@@ -71,7 +71,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add data/_state/manifest.parquet data/_state/*.csv data/bronze \
-                  data/silver/fin_statement_long dashboard/snapshot docs/dq_report.md config/manual_overrides.csv
+                  data/silver/fin_statement_long data/silver/_meta dashboard/snapshot docs/dq_report.md config/manual_overrides.csv
           if git diff --cached --quiet; then
             echo "[pipeline] Không có thay đổi để commit"
           else

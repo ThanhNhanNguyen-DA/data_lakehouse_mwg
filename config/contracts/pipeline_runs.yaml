@@ -1,0 +1,55 @@
+table: pipeline_runs
+layer: silver
+path: data/silver/_meta/pipeline_runs
+description: Nhật ký vận hành, một dòng mỗi lượt run_pipeline.py
+key:
+- run_id
+columns:
+- name: run_id
+  type: String
+  nullable: false
+- name: started_at
+  type: Datetime(time_unit='us', time_zone=None)
+  nullable: false
+- name: finished_at
+  type: Datetime(time_unit='us', time_zone=None)
+  nullable: false
+- name: mode
+  type: String
+  nullable: false
+- name: new_docs
+  type: Int32
+  nullable: true
+- name: rows_fs_extracted_raw
+  type: Int64
+  nullable: true
+- name: rows_fin_statement_long
+  type: Int64
+  nullable: true
+- name: rows_fact_financial
+  type: Int64
+  nullable: true
+- name: version_fs_extracted_raw
+  type: Int64
+  nullable: true
+- name: version_fin_statement_long
+  type: Int64
+  nullable: true
+- name: version_fact_financial
+  type: Int64
+  nullable: true
+- name: critical_b01
+  type: Float64
+  nullable: true
+- name: critical_b02
+  type: Float64
+  nullable: true
+- name: critical_b03
+  type: Float64
+  nullable: true
+- name: status
+  type: String
+  nullable: false
+- name: message
+  type: String
+  nullable: true

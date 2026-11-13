@@ -1,0 +1,22 @@
+table: dim_chain
+layer: gold
+path: data/gold/dim_chain
+description: Chuỗi cửa hàng / phạm vi hợp nhất
+key:
+- chain_key
+columns:
+- name: chain_key
+  type: String
+  nullable: false
+- name: chain_name
+  type: String
+  nullable: true
+- name: business_type
+  type: String
+  nullable: true
+- name: active_from
+  type: String
+  nullable: true
+- name: active_to
+  type: String
+  nullable: true

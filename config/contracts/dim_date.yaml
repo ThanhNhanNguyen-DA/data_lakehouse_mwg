@@ -1,0 +1,25 @@
+table: dim_date
+layer: gold
+path: data/gold/dim_date
+description: Ngày cuối quý
+key:
+- date_key
+columns:
+- name: date_key
+  type: Int32
+  nullable: false
+- name: period_end
+  type: Date
+  nullable: false
+- name: fiscal_year
+  type: Int32
+  nullable: false
+- name: fiscal_quarter
+  type: Int32
+  nullable: false
+- name: quarter_label
+  type: String
+  nullable: false
+- name: is_year_end
+  type: Boolean
+  nullable: false

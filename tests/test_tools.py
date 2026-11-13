@@ -126,3 +126,23 @@ def test_dim_account_overrides_chi_ap_dung_dong_da_xac_nhan(tmp_path):
     by = {r["account_code"]: r for r in rows}
     assert by["410"]["parent_code"] == "400" and by["410"]["level"] == 2 and by["410"]["is_subtotal"] == "1"
     assert "người dùng" in by["410"]["source"] and "999" not in by  # dòng chưa xác nhận không áp dụng
+
+
+def test_maintain_delta_gop_file_va_vacuum_giu_time_travel_trong_han(tmp_path):
+    import polars as pl
+    import pyarrow as pa
+    import pytest
+    from deltalake import DeltaTable, write_deltalake
+    import maintain_delta as MD
+    path = tmp_path / "t"
+    for i in range(3):  # 3 lần ghi nhỏ -> 3 file
+        write_deltalake(str(path), pa.table({"x": [i]}), mode="append")
+    r = MD.maintain(path)
+    assert r["files_removed"] == 3 and r["files_added"] == 1
+    assert r["vacuumed"] == 0                       # file cũ mới tạo (< 30 ngày): giữ, time travel còn đọc được
+    assert pl.read_delta(str(path), version=0)["x"].to_list() == [0]
+    assert sorted(pl.read_delta(str(path))["x"].to_list()) == [0, 1, 2]
+    MD.maintain(path, retention_hours=0)            # retention 0: xóa file chỉ phiên bản cũ dùng
+    with pytest.raises(Exception):
+        pl.read_delta(str(path), version=0)
+    assert sorted(pl.read_delta(str(path))["x"].to_list()) == [0, 1, 2] and len(DeltaTable(str(path)).history()) >= 4

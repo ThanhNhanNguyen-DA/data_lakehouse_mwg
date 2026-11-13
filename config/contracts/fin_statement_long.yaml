@@ -1,0 +1,99 @@
+table: fin_statement_long
+layer: silver
+path: data/silver/fin_statement_long
+description: Dạng dài theo kỳ thật, một bản thắng mỗi khóa (Delta MERGE)
+key:
+- symbol
+- statement
+- fiscal_year
+- fiscal_quarter
+- period_kind
+- account_code
+columns:
+- name: symbol
+  type: String
+  nullable: false
+- name: statement
+  type: String
+  nullable: false
+- name: fiscal_year
+  type: Int32
+  nullable: false
+- name: fiscal_quarter
+  type: Int32
+  nullable: false
+- name: period_kind
+  type: String
+  nullable: false
+- name: period_end
+  type: Date
+  nullable: false
+- name: account_code
+  type: String
+  nullable: false
+- name: printed_code
+  type: String
+  nullable: true
+- name: regime
+  type: String
+  nullable: true
+- name: item_name
+  type: String
+  nullable: true
+- name: amount_vnd
+  type: Int64
+  nullable: false
+- name: source_priority
+  type: Int32
+  nullable: false
+- name: source_lang
+  type: String
+  nullable: false
+- name: is_comparative
+  type: Boolean
+  nullable: false
+- name: is_derived
+  type: Boolean
+  nullable: false
+- name: is_manual
+  type: Boolean
+  nullable: false
+- name: source_doc_sha256
+  type: String
+  nullable: false
+- name: source_period
+  type: String
+  nullable: true
+- name: page
+  type: Int32
+  nullable: true
+- name: value_origin
+  type: String
+  nullable: true
+- name: dq_balance_ok
+  type: Boolean
+  nullable: true
+- name: is_trusted
+  type: Boolean
+  nullable: true
+- name: gold_eligible
+  type: Boolean
+  nullable: true
+- name: semantic_break
+  type: Boolean
+  nullable: true
+- name: derived_from
+  type: String
+  nullable: true
+- name: rank_score
+  type: Int32
+  nullable: false
+- name: row_hash
+  type: String
+  nullable: false
+- name: loaded_at
+  type: Datetime(time_unit='us', time_zone=None)
+  nullable: false
+- name: gold_basis
+  type: String
+  nullable: true

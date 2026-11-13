@@ -64,8 +64,12 @@ python -m src.extraction.run_extraction           # OCR + bóc B01/B02/B03 + DQ 
 python -m src.transform.bronze_to_silver          # -> silver/fin_statement_long (Delta MERGE)
 python -m src.transform.silver_to_gold            # -> gold/dim_*, gold/fact_financial (Delta) + gold/mwg.duckdb
 python tools/demo_time_travel.py                  # demo Delta time travel (bảng tạm, không đụng Silver thật)
+python tools/maintain_delta.py [--dry-run]        # gộp file nhỏ + vacuum giữ 30 ngày (xem "Bảo trì Delta" bên dưới)
 pytest -q
 ```
+
+Mọi lệnh ghi dữ liệu/config ở trên giữ chung khóa `data/_state/pipeline.lock`: lệnh thứ hai chạy trong lúc lệnh khác
+đang giữ khóa thì dừng (mã 2).
 
 Kết quả OCR được cache trong `data/_cache/ocr/` theo sha256 của file, chạy lại không OCR lại (lần chạy đầy đủ
 ~1 phút khi đã có cache). Test OCR trên PDF mẫu (`tests/test_fixtures_ocr.py`) tự bỏ qua khi máy chưa có Tesseract;
@@ -80,7 +84,18 @@ Các lớp dữ liệu:
 | Silver | `data/silver/fin_statement_long` | dạng dài theo kỳ thật, chọn bản thắng bằng Delta MERGE |
 | Gold | `data/gold/fact_financial`, `dim_date`, `dim_account`, `dim_chain` | chỉ ô qua DQ, partition `fiscal_year` |
 | Gold | `data/gold/mwg.duckdb` | chỉ chứa view: `v_kpi_quarter`, `v_kpi_year`, `v_coverage`, `v_lineage`, ... |
+| Vận hành | `data/silver/_meta/pipeline_runs` | một dòng mỗi lượt `run_pipeline.py`: run_id, thời gian, mode, số tài liệu mới, số dòng + phiên bản Delta từng bảng, tỷ lệ qua critical B01/B02/B03, status |
 
+Schema của từng bảng Silver/Gold được khai báo trong `config/contracts/*.yaml` (tên cột, kiểu, nullable, khóa);
+`tests/test_contracts.py` so với bảng thật, `tests/test_idempotent.py` dựng Silver/Gold hai lần liên tiếp và so hash
+từng bảng. Đổi schema có chủ đích thì sửa contract trong cùng commit.
+
+**Bảo trì Delta và time travel.** `python tools/maintain_delta.py` chạy `optimize.compact()` (gộp file nhỏ, tạo một
+phiên bản mới, số liệu không đổi) rồi `vacuum` với retention **30 ngày**: file dữ liệu chỉ còn được các phiên bản cũ
+hơn 30 ngày tham chiếu bị xóa. Sau đó `pl.read_delta(path, version=v)` với `v` cũ hơn mốc 30 ngày báo lỗi thiếu file
+(lịch sử thao tác trong `DeltaTable.history()` vẫn còn); phiên bản trong 30 ngày gần nhất vẫn đọc được. Muốn giữ
+time travel lâu hơn (vd. để demo) thì chưa chạy lệnh này hoặc tăng `RETENTION_HOURS`. Gold đã vacuum retention 0 sau
+mỗi lần dựng, nên time travel chỉ dùng ở Silver.
 ## 4. Mở dashboard
 
 ```bash

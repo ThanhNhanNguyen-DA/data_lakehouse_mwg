@@ -1,0 +1,35 @@
+table: dim_account
+layer: gold
+path: data/gold/dim_account
+description: Chỉ tiêu theo mã chuẩn TT200 (B01, B02, B03)
+key:
+- statement
+- account_code
+columns:
+- name: statement
+  type: String
+  nullable: false
+- name: account_code
+  type: String
+  nullable: false
+- name: name_vi
+  type: String
+  nullable: false
+- name: name_en
+  type: String
+  nullable: true
+- name: level
+  type: Int32
+  nullable: false
+- name: parent_code
+  type: String
+  nullable: true
+- name: is_subtotal
+  type: String
+  nullable: true
+- name: is_additive
+  type: String
+  nullable: true
+- name: sign
+  type: Int32
+  nullable: true

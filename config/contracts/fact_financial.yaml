@@ -1,0 +1,82 @@
+table: fact_financial
+layer: gold
+path: data/gold/fact_financial
+description: 'Fact BCTC: 1 chỉ tiêu × 1 kỳ × 1 phạm vi; chỉ ô gold_eligible'
+key:
+- fiscal_year
+- fiscal_quarter
+- period_kind
+- statement
+- account_code
+- chain_key
+- scope
+columns:
+- name: fiscal_year
+  type: Int32
+  nullable: false
+- name: fiscal_quarter
+  type: Int32
+  nullable: false
+- name: period_kind
+  type: String
+  nullable: false
+- name: period_end
+  type: Date
+  nullable: false
+- name: date_key
+  type: Int32
+  nullable: false
+- name: statement
+  type: String
+  nullable: false
+- name: account_code
+  type: String
+  nullable: false
+- name: chain_key
+  type: String
+  nullable: false
+- name: scope
+  type: String
+  nullable: false
+- name: amount_vnd
+  type: Int64
+  nullable: false
+- name: regime
+  type: String
+  nullable: true
+- name: semantic_break
+  type: Boolean
+  nullable: true
+- name: is_derived
+  type: Boolean
+  nullable: true
+- name: is_comparative
+  type: Boolean
+  nullable: true
+- name: is_manual
+  type: Boolean
+  nullable: true
+- name: source_doc_sha256
+  type: String
+  nullable: false
+- name: source_period
+  type: String
+  nullable: true
+- name: source_lang
+  type: String
+  nullable: true
+- name: source_priority
+  type: Int32
+  nullable: true
+- name: page
+  type: Int32
+  nullable: true
+- name: value_origin
+  type: String
+  nullable: true
+- name: derived_from
+  type: String
+  nullable: true
+- name: gold_basis
+  type: String
+  nullable: false
