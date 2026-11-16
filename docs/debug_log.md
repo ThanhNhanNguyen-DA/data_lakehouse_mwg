@@ -701,6 +701,23 @@ Mục do commit hiện tại thêm vào ghi `Commit: commit thêm mục này` (t
 - Bài học / hạn chế còn lại: quy tắc "không để hạng thấp đè hạng cao" áp giữa các ứng viên cùng một lượt nạp, không áp
   với dòng cũ đã bị loại khỏi nguồn.
 
+### DBG-46 – GitHub Actions `crawl` #1 trượt ở bước cài thư viện: pin pyyaml sai
+- Giai đoạn / tầng: hạ tầng (CI)
+- Triệu chứng: lượt chạy theo lịch đầu tiên (16/11/2026, run 43825508868, commit `b224bb2` trên `master`) dừng sau 5 giây
+  ở bước `pip install -r requirements.txt`, exit code 1; các bước sau bị bỏ qua.
+- Nguyên nhân gốc: `requirements.txt` pin `pyyaml==6.0.3`, nhưng `paddleocr==3.7.0` kéo `paddlex`, gói này yêu cầu đúng
+  `PyYAML==6.0.2`. Máy local cài từng gói qua nhiều lượt nên pip không phân giải lại cả bộ; venv local thực tế đang
+  chạy 6.0.2, tức dòng pin không phải bản đã test.
+- Cách phát hiện: annotation của job (log chi tiết cần đăng nhập); tái hiện bằng
+  `pip install --dry-run --ignore-installed -r requirements.txt` → `ResolutionImpossible ... paddlex and pyyaml==6.0.3`.
+- Cách xử lý: pin `pyyaml==6.0.2`.
+- Kiểm chứng: `pip install --dry-run --ignore-installed -r requirements.txt` phân giải được; cài thật vào venv Python 3.11
+  mới (`uv venv` + `uv pip install -r requirements.txt`) thành công, import `yaml`, `paddleocr`, `deltalake`, `duckdb`,
+  `polars`, `streamlit` được. Workflow trên GitHub chưa chạy lại (cần merge vào `master` rồi Re-run).
+- Commit: commit sửa pyyaml (16/11/2026).
+- Bài học / hạn chế còn lại: pin phải lấy từ `pip freeze` của venv đã test, và kiểm cả bộ bằng `pip install --dry-run
+  --ignore-installed` trước khi push. Annotation "Node.js 20 is deprecated" chỉ là cảnh báo (runner tự chạy Node 24).
+
 ---
 
 ## Bảng tóm tắt
@@ -751,6 +768,7 @@ Mục do commit hiện tại thêm vào ghi `Commit: commit thêm mục này` (t
 | DBG-42 | bóc tách → Silver | trung bình (Q2/2026 LNST trống) | đã xử lý (hòa → thứ tự ưu tiên) |
 | DBG-44 | bóc tách → Silver | thấp (17 ô EPS) | đã sửa |
 | DBG-45 | Silver | cao (giữ số đã biết sai) | đã sửa |
+| DBG-46 | hạ tầng (CI) | cao (Actions không chạy được) | đã sửa, chưa chạy lại trên GitHub |
 | DBG-43 | Gold (KPI) | trung bình | đã sửa phần số dư; TT99 410 thiếu trong dim_account chưa sửa |
 
 ## Chỉ số chất lượng qua các lượt chạy

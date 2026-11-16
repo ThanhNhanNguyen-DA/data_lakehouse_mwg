@@ -6,7 +6,7 @@ beautifulsoup4
 lxml
 tenacity==9.2.1
 requests-cache
-pyyaml==6.0.3
+pyyaml==6.0.2  # paddlex (kéo theo paddleocr) yêu cầu đúng 6.0.2
 
 # Bóc tách PDF + OCR (cần cài Tesseract và gói vie/eng, xem README)
 pdfplumber
