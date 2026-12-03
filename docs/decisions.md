@@ -146,3 +146,8 @@ Mỗi mục: quyết định, lý do, cách đảo lại nếu cần.
 - **Bảo trì Delta không tự chạy trong pipeline/CI**: chạy tay `tools/maintain_delta.py` (retention 30 ngày) để không
   làm mất time travel ngoài ý muốn.
 
+## 03/12/2026 – Bỏ GitHub Actions
+
+- Theo yêu cầu người dùng: **không tự động lấy dữ liệu theo lịch**, xóa `.github/workflows/crawl.yml`. Pipeline chạy tay
+  bằng `run_pipeline.py`. Thay cho các quyết định về Actions/CI ở mục "Tuần 9" và các mục sau. Lịch trên GitHub chỉ dừng
+  khi thay đổi này vào nhánh mặc định `master`. Muốn khôi phục: lấy lại file workflow từ lịch sử git.

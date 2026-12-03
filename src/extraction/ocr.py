@@ -5,7 +5,7 @@
 
 Kết quả OCR được cache theo sha256 + trang + dpi trong data/_cache/ocr/<sha256>/,
 nên chạy lại không OCR lại. Trên Windows, đặt biến môi trường TESSERACT_CMD nếu
-tesseract.exe không nằm trong PATH (xem README).
+tesseract.exe không nằm trong PATH (xem docs/huong_dan_ky_thuat.md).
 """
 from __future__ import annotations
 

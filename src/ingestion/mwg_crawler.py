@@ -567,7 +567,7 @@ def crawl(backfill: bool = False, dry_run: bool = False) -> list[dict]:
 
 
 def missing_files(mf: pl.DataFrame | None = None) -> pl.DataFrame:
-    """Dòng manifest mà file Bronze không có trên máy (repo không chứa PDF: clone mới, runner GitHub Actions)."""
+    """Dòng manifest mà file Bronze không có trên máy (repo không chứa PDF: clone mới)."""
     mf = load_manifest() if mf is None else mf
     return mf.filter(~pl.col("path").map_elements(lambda p: (ROOT / p).exists(), return_dtype=pl.Boolean))
 

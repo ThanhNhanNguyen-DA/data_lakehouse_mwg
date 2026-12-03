@@ -3,7 +3,7 @@
     python tools/maintain_delta.py            # mọi bảng Silver/Gold
     python tools/maintain_delta.py --dry-run  # chỉ liệt kê file vacuum sẽ xóa, không gộp, không xóa
 
-Ảnh hưởng tới time travel (ghi trong README): optimize tạo một phiên bản mới, số liệu không đổi. Vacuum xóa file dữ liệu
+Ảnh hưởng tới time travel (ghi trong docs/huong_dan_ky_thuat.md): optimize tạo một phiên bản mới, số liệu không đổi. Vacuum xóa file dữ liệu
 mà chỉ các phiên bản cũ hơn 30 ngày còn dùng: sau đó `pl.read_delta(path, version=v)` với v cũ hơn mốc đó báo lỗi
 thiếu file, dù lịch sử thao tác (`DeltaTable.history()`) vẫn còn. Gold đã vacuum retention 0 sau mỗi lần dựng
 (silver_to_gold), nên time travel chỉ dùng ở Silver.

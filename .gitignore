@@ -13,7 +13,7 @@ __pycache__/
 data/_state/http_cache.sqlite
 
 # File gốc ở Bronze (PDF + ảnh, backfill ~170 file, có file ~19 MB): chưa đưa lên git.
-# Quyết định lại ở tuần 9 khi làm GitHub Actions (commit PDF hay chỉ commit Silver/Gold).
+# Tải lại theo manifest: python -m src.ingestion.mwg_crawler --restore
 data/bronze/**/*.pdf
 data/bronze/**/*.jpg
 data/bronze/**/*.png
@@ -25,7 +25,7 @@ data/_cache/
 review/
 
 # Bảng ô thô (sinh lại từ Bronze + cache OCR mỗi lần bóc tách, lớn dần theo phiên bản): không đưa lên git.
-# Silver fin_statement_long và Gold (data/gold) được commit để dashboard trên Streamlit Cloud đọc được.
+# Silver fin_statement_long được commit (giữ lịch sử time travel).
 data/silver/fs_extracted_raw/
 
 # Khóa chống chạy pipeline đồng thời (run_pipeline.py)

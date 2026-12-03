@@ -1,169 +1,209 @@
-# MWG Financial Data Lakehouse
+# Kho dữ liệu báo cáo tài chính Thế Giới Di Động (MWG)
 
-Data Lakehouse cho báo cáo tài chính của CTCP Đầu tư Thế Giới Di Động (MWG): crawl tài liệu gốc trên
-mwg.vn → Bronze → Silver → Gold → Dashboard, chi phí 0 đồng. Quy tắc chi tiết: `CLAUDE.md`.
-Giới hạn dữ liệu: `docs/limitations.md`. Chất lượng dữ liệu: `docs/dq_report.md`.
+Dự án này lấy các báo cáo tài chính do chính MWG công bố, biến chúng thành những con số có thể tra cứu, rồi hiển thị
+lên biểu đồ. Toàn bộ dùng công cụ miễn phí và chạy trên một chiếc laptop.
 
-## 1. Cài môi trường Python 3.11
+## Vì sao cần dự án này?
 
-```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-# Máy không có pip/python3-venv (vd. WSL): uv venv --python 3.11 .venv && uv pip install -r requirements.txt
-```
+MWG đăng báo cáo dưới dạng PDF. Cả 52 báo cáo tài chính trong kho đều là **ảnh chụp trang giấy**: mắt người đọc được,
+nhưng máy tính không thể tính toán hay vẽ biểu đồ từ đó. Muốn xem doanh thu 10 năm, bạn phải mở hàng chục file và gõ
+lại từng số.
 
-## 2. Cài Tesseract OCR (bắt buộc cho bước bóc tách)
+Dự án làm việc đó thay bạn. Quan trọng hơn, nó **kiểm tra từng con số** trước khi cho lên biểu đồ. Số nào chưa kiểm
+chứng được thì để trống, không đoán.
 
-Mọi BCTC hợp nhất của MWG là PDF scan, nên bóc tách cần Tesseract kèm gói ngôn ngữ **vie** và **eng**.
+## Dữ liệu đi qua ba tầng
 
-### Windows
+Hãy hình dung một căn bếp:
 
-1. Tải bộ cài Tesseract 5 cho Windows của UB Mannheim: <https://github.com/UB-Mannheim/tesseract/wiki>
-   (file `tesseract-ocr-w64-setup-5.x.x.exe`).
-2. Khi cài, ở bước **Choose Components → Additional language data (download)**, đánh dấu **Vietnamese**
-   (English có sẵn). Nếu quên, tải `vie.traineddata` từ <https://github.com/tesseract-ocr/tessdata>
-   và chép vào `C:\Program Files\Tesseract-OCR\tessdata\`.
-3. Thêm `C:\Program Files\Tesseract-OCR` vào biến môi trường `PATH`, **hoặc** đặt biến
-   `TESSERACT_CMD` trỏ thẳng tới file exe:
-   ```powershell
-   setx TESSERACT_CMD "C:\Program Files\Tesseract-OCR\tesseract.exe"
-   ```
-   Mở lại terminal sau khi đổi biến môi trường.
-4. Kiểm tra:
-   ```powershell
-   tesseract --version
-   tesseract --list-langs     # phải có: eng, vie
-   ```
-
-### Ubuntu / WSL
-
-```bash
-sudo apt install -y tesseract-ocr tesseract-ocr-vie tesseract-ocr-eng
-tesseract --list-langs
-```
-
-## 3. Chạy pipeline
-
-```bash
-python run_pipeline.py --backfill    # lần đầu: crawl toàn bộ lịch sử (chậm, có nghỉ giữa request) -> bóc tách -> Silver -> Gold
-python run_pipeline.py               # incremental: không có tài liệu mới thì dừng ("Không có tài liệu mới")
-python run_pipeline.py --force       # dựng lại bóc tách/Silver/Gold từ Bronze sẵn có, KHÔNG gọi mwg.vn
-                                     # (vd. sau khi xác nhận ô trong manual_overrides.csv)
-python run_pipeline.py --force --crawl   # crawl incremental rồi dựng lại toàn bộ
-```
-
-Chỉ khi crawl mới gọi mạng (kể cả tải lại PDF Bronze thiếu theo manifest). `--no-crawl` vẫn dùng được (bỏ crawl kể cả
-khi không có `--force`). Hai lượt không chạy cùng lúc được: lượt sau thấy `data/_state/pipeline.lock` của tiến trình còn
-sống thì dừng (mã 2); khóa của tiến trình đã chết được gỡ tự động.
-
-Từng bước riêng:
-
-```bash
-python -m src.ingestion.mwg_crawler --dry-run     # xem trước tài liệu sẽ tải
-python -m src.extraction.run_extraction           # OCR + bóc B01/B02/B03 + DQ -> silver/fs_extracted_raw, docs/dq_report.md
-python -m src.transform.bronze_to_silver          # -> silver/fin_statement_long (Delta MERGE)
-python -m src.transform.silver_to_gold            # -> gold/dim_*, gold/fact_financial (Delta) + gold/mwg.duckdb
-python tools/demo_time_travel.py                  # demo Delta time travel (bảng tạm, không đụng Silver thật)
-python tools/maintain_delta.py [--dry-run]        # gộp file nhỏ + vacuum giữ 30 ngày (xem "Bảo trì Delta" bên dưới)
-pytest -q
-```
-
-Mọi lệnh ghi dữ liệu/config ở trên giữ chung khóa `data/_state/pipeline.lock`: lệnh thứ hai chạy trong lúc lệnh khác
-đang giữ khóa thì dừng (mã 2).
-
-Kết quả OCR được cache trong `data/_cache/ocr/` theo sha256 của file, chạy lại không OCR lại (lần chạy đầy đủ
-~1 phút khi đã có cache). Test OCR trên PDF mẫu (`tests/test_fixtures_ocr.py`) tự bỏ qua khi máy chưa có Tesseract;
-`tests/test_kpi_pdf.py` (KPI khớp số đọc trên PDF gốc) bỏ qua khi chưa dựng Gold.
-
-Các lớp dữ liệu:
-
-| Lớp | Bảng | Ghi chú |
+| Tầng | Giống như | Trong dự án |
 |---|---|---|
-| Bronze | `data/bronze/source=mwg_ir/...` + `data/_state/manifest.parquet` | PDF/ảnh gốc, append-only |
-| Silver | `data/silver/fs_extracted_raw` | mọi ô bóc được, cờ DQ, ghi đè mỗi lần chạy |
-| Silver | `data/silver/fin_statement_long` | dạng dài theo kỳ thật, chọn bản thắng bằng Delta MERGE |
-| Gold | `data/gold/fact_financial`, `dim_date`, `dim_account`, `dim_chain` | chỉ ô qua DQ, partition `fiscal_year` |
-| Gold | `data/gold/mwg.duckdb` | chỉ chứa view: `v_kpi_quarter`, `v_kpi_year`, `v_coverage`, `v_lineage`, ... |
-| Vận hành | `data/silver/_meta/pipeline_runs` | một dòng mỗi lượt `run_pipeline.py`: run_id, thời gian, mode, số tài liệu mới, số dòng + phiên bản Delta từng bảng, tỷ lệ qua critical B01/B02/B03, status |
+| **Bronze** (đồng) | Nguyên liệu vừa mua về | File PDF và ảnh gốc, giữ nguyên |
+| **Silver** (bạc) | Nguyên liệu đã rửa, cắt, phân loại | Con số đọc ra từ PDF, có nhãn và kết quả kiểm tra |
+| **Gold** (vàng) | Món ăn đã bày ra đĩa | Con số đã qua kiểm tra, sẵn sàng cho biểu đồ |
 
-Schema của từng bảng Silver/Gold được khai báo trong `config/contracts/*.yaml` (tên cột, kiểu, nullable, khóa);
-`tests/test_contracts.py` so với bảng thật, `tests/test_idempotent.py` dựng Silver/Gold hai lần liên tiếp và so hash
-từng bảng. Đổi schema có chủ đích thì sửa contract trong cùng commit.
+```mermaid
+flowchart LR
+    A["Trang mwg.vn"] -->|tải về| B["BRONZE<br/>161 file gốc"]
+    B -->|đọc chữ trong ảnh<br/>và kiểm tra| C["SILVER<br/>6.644 con số"]
+    C -->|chỉ giữ số<br/>đạt yêu cầu| D["GOLD<br/>5.373 con số"]
+    D --> E["Biểu đồ"]
+```
 
-**Bảo trì Delta và time travel.** `python tools/maintain_delta.py` chạy `optimize.compact()` (gộp file nhỏ, tạo một
-phiên bản mới, số liệu không đổi) rồi `vacuum` với retention **30 ngày**: file dữ liệu chỉ còn được các phiên bản cũ
-hơn 30 ngày tham chiếu bị xóa. Sau đó `pl.read_delta(path, version=v)` với `v` cũ hơn mốc 30 ngày báo lỗi thiếu file
-(lịch sử thao tác trong `DeltaTable.history()` vẫn còn); phiên bản trong 30 ngày gần nhất vẫn đọc được. Muốn giữ
-time travel lâu hơn (vd. để demo) thì chưa chạy lệnh này hoặc tăng `RETENTION_HOURS`. Gold đã vacuum retention 0 sau
-mỗi lần dựng, nên time travel chỉ dùng ở Silver.
-## 4. Mở dashboard
+Chia ba tầng để **sai ở đâu thì sửa ở đó**. Nếu máy đọc nhầm một số, ta đọc lại từ file gốc, không phải tải lại từ đầu.
+
+*Số liệu trong trang này lấy từ lần dựng dữ liệu ngày 13/11/2026.*
+
+---
+
+## Tầng Bronze: giữ bản gốc
+
+**Đang chứa gì?** 161 file, hơn 800 MB, từ quý 3/2014 đến quý 3/2026:
+
+- 52 báo cáo tài chính hợp nhất (gộp cả tập đoàn) theo quý, nửa năm và năm.
+- 109 báo cáo kinh doanh hằng tháng.
+- Mỗi file có một "phiếu lý lịch" đi kèm: tải từ đâu, ngày nào, thuộc kỳ nào.
+
+**Xử lý gì trước khi vào, và vì sao?**
+
+| Xử lý | Vì sao |
+|---|---|
+| Chỉ lấy tài liệu trên trang của MWG | Dùng số do công ty công bố, không dùng số người khác chép lại |
+| Ưu tiên bản tiếng Việt, thiếu mới lấy bản tiếng Anh | Nhiều link tiếng Việt cũ đã hỏng; bản tiếng Anh cũng do MWG đăng |
+| Nghỉ vài giây giữa các lần tải; bị từ chối thì dừng | Không làm phiền trang web, không vượt rào |
+| Bỏ qua file đã có | Không tải lại thứ đã tải |
+| Tạo "dấu vân tay" cho mỗi file | Nội dung chỉ đổi một chút là dấu vân tay khác, nên phát hiện được |
+| Một link bị gắn cho nhiều kỳ thì để "chờ xác định" | Trang nguồn có link gắn nhầm; phải đọc ngày in trong file mới biết kỳ thật |
+
+**Không** sửa nội dung file, và không xóa file đã tải.
+
+**Đầu ra là gì?** File gốc cùng một danh mục liệt kê mọi file. Tầng Silver đọc từ đây.
+
+**Vì sao phải giữ bản gốc?** Đây là bằng chứng. Khi nghi ngờ một con số, ta mở lại đúng file và đúng trang để so.
+
+---
+
+## Tầng Silver: đọc số và kiểm tra
+
+**Đang chứa gì?** Hai bảng:
+
+- **Bảng nháp (12.323 ô):** mọi ô đọc được từ các báo cáo, kể cả ô bị đọc sai. Một số có thể xuất hiện nhiều lần vì nhiều
+  báo cáo cùng in nó.
+- **Bảng sạch (6.644 con số):** mỗi chỉ tiêu ở mỗi kỳ chỉ còn một con số, kèm nhãn **đạt** hoặc **chưa đạt**.
+
+Các con số thuộc ba báo cáo:
+
+| Báo cáo | Trả lời câu hỏi | Bảng sạch | Đạt |
+|---|---|---|---|
+| Cân đối kế toán (B01) | Công ty có gì và nợ ai? | 2.580 | 2.355 |
+| Kết quả kinh doanh (B02) | Bán được bao nhiêu, lãi bao nhiêu? | 1.856 | 1.538 |
+| Lưu chuyển tiền tệ (B03) | Tiền mặt vào và ra thế nào? | 2.208 | 1.480 |
+
+**Xử lý gì trước khi vào, và vì sao?**
+
+Bước 1: đọc số từ PDF, ghi vào bảng nháp.
+
+| Xử lý | Vì sao |
+|---|---|
+| Xoay trang cho thẳng, rồi dùng phần mềm đọc chữ trong ảnh (OCR) | Báo cáo là ảnh, có trang còn bị nằm ngang |
+| Nhận ra từng dòng bằng **mã số in trên báo cáo** | Tên chỉ tiêu hay đổi cách viết và dễ bị đọc sai dấu; mã ổn định hơn |
+| Đọc tiêu đề cột để biết số thuộc kỳ nào | Cùng một dòng có "quý này", "cả năm", "năm trước"; nhầm cột là sai hết |
+| Đổi về đồng; số trong ngoặc là số âm | Để các số so được với nhau |
+| So ngày in trong báo cáo với kỳ ghi trên web | Trang web có thể ghi nhầm kỳ |
+| Quy mã theo chuẩn kế toán 2026 về mã cũ | Từ quý 3/2026, MWG dùng chuẩn mới nên một số mã bị đổi |
+
+Bước 2: kiểm tra. Máy đọc nhầm số 3 thành 8 là chuyện thường, nên ta bắt lỗi bằng quy tắc kế toán.
+
+| Kiểm tra | Vì sao |
+|---|---|
+| Tài sản = Nợ + Vốn; Doanh thu − Giá vốn = Lãi gộp | Quy tắc này phải đúng; sai nghĩa là có số cần xem lại |
+| Các dòng con cộng lại = dòng tổng | Giúp tìm dòng nào có vấn đề |
+| Số cuối năm nay = số đầu năm sau | Cùng một số được in ở hai báo cáo |
+| Tiền mặt ở B03 = tiền mặt ở B01 | Hai báo cáo phải khớp nhau |
+| Nhiều báo cáo cùng in một số thì so với nhau | Nhiều nguồn giống nhau thì đáng tin hơn |
+
+Ô sai rõ ràng do đọc nhầm được máy đọc lại hoặc sửa theo các báo cáo khác. Ô còn mơ hồ thì **chỉ gợi ý**, chờ người
+mở PDF xác nhận.
+
+Bước 3: chọn một con số cho bảng sạch.
+
+| Xử lý | Vì sao |
+|---|---|
+| Ưu tiên số trong báo cáo của chính kỳ đó | Giữ đúng số công ty công bố lúc ấy |
+| Kiểm toán > soát xét > công ty tự lập | Càng được kiểm kỹ càng đáng tin |
+| Kỳ mất báo cáo thì lấy cột "năm trước" của báo cáo năm sau | Vẫn là số của MWG, có đánh dấu riêng |
+| Tính quý còn thiếu, ví dụ Quý 2 = nửa năm − Quý 1 | Nhiều năm MWG không đăng riêng quý 2 và quý 4 |
+| Quý 4 = cả năm đã kiểm toán − 9 tháng | Để bốn quý cộng lại đúng bằng cả năm |
+
+**Đầu ra là gì?** Bảng sạch nói trên. Mỗi số lấy từ báo cáo có ghi file nguồn; số tự tính có đánh dấu "suy ra". Bảng lưu
+các phiên bản cũ nên xem lại được (trong thời hạn lưu giữ). Chi tiết kiểm tra nằm ở
+[báo cáo chất lượng](docs/dq_report.md).
+
+**Vì sao giữ cả số chưa đạt?** Để biết còn thiếu gì và sửa tiếp. Xóa đi sẽ không biết lỗi nằm đâu.
+
+---
+
+## Tầng Gold: số dùng được
+
+**Đang chứa gì?** 5.373 con số, từ 2015 đến 2026, gồm:
+
+| Bảng | Nội dung |
+|---|---|
+| Bảng số liệu | 5.373 con số: kỳ nào, chỉ tiêu nào, bao nhiêu đồng |
+| Danh mục thời gian | 48 mốc cuối quý |
+| Danh mục chỉ tiêu | 177 chỉ tiêu: tên, mã, thuộc nhóm nào |
+| Danh mục chuỗi | Tập đoàn và 5 chuỗi cửa hàng (**số liệu từng chuỗi chưa có**) |
+
+**Xử lý gì trước khi vào, và vì sao?**
+
+| Xử lý | Vì sao |
+|---|---|
+| Chỉ nhận số được đánh dấu "đạt" | Biểu đồ không được dùng số chưa kiểm chứng |
+| Chặn theo từng cột của báo cáo | Một cột sai không kéo theo các cột đúng bị bỏ |
+| Từ chối nếu một số xuất hiện hai lần | Tránh cộng trùng |
+| Tách số cả tập đoàn và số từng chuỗi | Cộng chung sẽ bị tính hai lần |
+| Không nhận số từ nguồn ngoài MWG | Nguồn ngoài chỉ dùng để so sánh |
+| Tính sẵn biên lợi nhuận, ROE, ngày tồn kho, tăng trưởng | Mọi biểu đồ dùng chung một cách tính |
+
+**Đầu ra là gì?** Một file dữ liệu cho biểu đồ, có sẵn chỉ số của 43 quý và 11 năm. Bản sao của file này cho phép mở
+biểu đồ trên web mà không cần PDF. Chỉ số nào thiếu dữ liệu thì để trống.
+
+**Vì sao 6.644 chỉ còn 5.373?** 1.271 số chưa qua kiểm tra bị giữ lại ở Silver. Thà thiếu còn hơn sai.
+
+---
+
+## Ví dụ: hành trình của một con số
+
+Doanh thu thuần quý 3/2025:
+
+1. **Bronze:** lưu file PDF "Báo cáo tài chính hợp nhất Quý 3 năm 2025".
+2. **Silver:** máy đọc trang 7, dòng mã 10, cột quý này, được **39.852.507.152.646 đồng**. Các phép kiểm tra quan trọng
+   của cột đều đúng nên số được đánh dấu "đạt".
+3. **Gold:** số vào bảng chính thức. Biểu đồ hiện khoảng **39.853 tỷ đồng**.
+
+Trang **Lineage** trên biểu đồ cho bạn đi ngược từ con số về đúng file và đúng trang này.
+
+## Xem biểu đồ
+
+Có 6 trang: Tổng quan, Kết quả kinh doanh, Biên lợi nhuận, Cơ cấu tài sản – nguồn vốn, Độ phủ dữ liệu (kỳ nào có, kỳ nào
+thiếu), Lineage (số này từ đâu ra).
+
+![Trang tổng quan](docs/screenshots/01_tong_quan.png)
+
+Sau khi [cài đặt](docs/huong_dan_ky_thuat.md), mở biểu đồ bằng lệnh:
 
 ```bash
 streamlit run dashboard/app.py
 ```
 
-Mở <http://localhost:8501>. Dashboard mở `data/gold/mwg.duckdb` ở chế độ `read_only` và tự chuyển thư mục làm việc về
-gốc repo (view dùng đường dẫn tương đối). Lần đầu DuckDB tự tải extension `delta` (cần mạng một lần).
+## Cập nhật dữ liệu
 
-- **WSL:** chạy lệnh trên trong WSL rồi mở <http://localhost:8501> bằng trình duyệt Windows (WSL2 tự chuyển tiếp
-  localhost). Nếu không vào được: `streamlit run dashboard/app.py --server.address 0.0.0.0` và mở bằng IP của WSL
-  (`hostname -I`).
-- **Windows (PowerShell):** `.venv\Scripts\activate` rồi `streamlit run dashboard\app.py`. Có thể dùng chung thư mục
-  repo với WSL (`\\wsl$\Ubuntu\home\<user>\data_lakehouse_mwg`), nhưng venv phải tạo riêng cho Windows.
-- Trang "Lineage" hiện ảnh trang PDF khi file Bronze có trên máy.
-
-Chụp ảnh các trang (kiểm tra headless, ảnh ở `docs/screenshots/`):
+Dự án **không tự lấy dữ liệu theo lịch**. Khi MWG đăng báo cáo mới, bạn tự chạy:
 
 ```bash
-python -m playwright install chromium
-streamlit run dashboard/app.py --server.headless true --server.port 8599 &
-python tools/screenshot_dashboard.py --url http://localhost:8599
+python run_pipeline.py
 ```
 
-WSL thiếu `libasound.so.2` mà không có sudo: `apt-get download libasound2t64`, `dpkg-deb -x <file>.deb <thư mục>`,
-rồi `export LD_LIBRARY_PATH=<thư mục>/usr/lib/x86_64-linux-gnu`.
+Lệnh này tìm báo cáo mới. Có thì xử lý qua cả ba tầng, không có thì dừng.
 
-## 5. Tự động hóa (GitHub Actions) và deploy dashboard (Streamlit Community Cloud)
+## Những điều cần biết trước khi dùng
 
-**Dữ liệu nào nằm trong git:** manifest + `*.meta.json` của Bronze, `data/silver/fin_statement_long` (giữ lịch sử
-time travel) và **bản chụp Gold cho dashboard** `dashboard/snapshot/mwg.duckdb` (bảng Gold + Silver + danh sách tài
-liệu, kèm view KPI; không cần extension delta, không chứa PDF). `data/gold` **không** còn trong git: dựng lại bằng
-`python -m src.transform.silver_to_gold` (bước này cũng xuất lại bản chụp). **Không** có PDF Bronze (~800 MB), cache OCR và
-`data/silver/fs_extracted_raw`. Clone mới muốn chạy lại pipeline thì tải lại PDF theo manifest (kiểm sha256, chỉ ghi
-khi khớp; tự chạy trong `run_pipeline.py`):
+- **Vẫn còn chỗ trống.** Với 7 chỉ tiêu chính, 310/360 ô có số; 32 ô không có tài liệu gốc, 18 ô bị chặn vì chưa kiểm
+  chứng được.
+- **Báo cáo khó đọc.** Số báo cáo qua hết các kiểm tra quan trọng: B01 50/52, B02 26/52, B03 39/52. Một báo cáo chưa qua
+  vẫn có thể có cột dùng được.
+- **Đạt không có nghĩa là chắc chắn 100%.** Kiểm tra tự động giảm lỗi nhiều nhưng không bắt được mọi lỗi. Việc quan
+  trọng nên so lại với PDF.
+- **Lưu chuyển tiền tệ năm 2026 chưa có ở Gold**, vì mẫu báo cáo mới chưa được ánh xạ.
+- **Báo cáo tháng** hiện chỉ dùng để so sánh, chưa có trên biểu đồ.
+- **Chỉ dùng cho học tập.** Đây không phải lời khuyên đầu tư.
 
-```bash
-python -m src.ingestion.mwg_crawler --restore
-```
+## Đọc thêm
 
-**GitHub Actions** (`.github/workflows/crawl.yml`, repo public nên miễn phí): 08:00 thứ Hai (giờ VN) crawl incremental;
-có tài liệu mới thì tải lại Bronze còn thiếu, OCR (Tesseract 5.3.4 trên `ubuntu-24.04`, cùng bản với máy phát triển),
-Silver, Gold, chạy `pytest` (gồm KPI khớp số đọc trên PDF gốc), rồi commit dữ liệu bằng `GITHUB_TOKEN`. PDF và cache
-OCR được giữ giữa các lần chạy bằng `actions/cache`; lần chạy đầu cache trống nên lâu (tải ~800 MB có nghỉ giữa
-request + OCR toàn bộ, giới hạn 340 phút). Chạy tay: tab **Actions → crawl → Run workflow** (tick `force` để dựng lại
-Silver/Gold; workflow chạy `--force --crawl`). Lịch cron chỉ chạy trên **nhánh mặc định** (`master`): cần merge nhánh
-này vào `master`. Workflow commit bản chụp `dashboard/snapshot` thay cho `data/gold`.
-
-**Streamlit Community Cloud** (dashboard đọc `dashboard/snapshot/mwg.duckdb` khi repo không có `data/gold`). Các bước
-phải tự làm (cần tài khoản GitHub của chủ repo, Claude không làm thay):
-1. Push nhánh lên GitHub, mở PR và merge vào `master` (repo **public**: Community Cloud miễn phí cho repo public).
-2. Kiểm tra trên GitHub: `master` có `dashboard/app.py`, `dashboard/requirements.txt`, `dashboard/snapshot/mwg.duckdb`.
-3. Vào <https://share.streamlit.io>, đăng nhập bằng GitHub, cấp quyền cho Streamlit đọc repo khi được hỏi.
-4. **Create app → Deploy a public app from GitHub**: Repository `<tài khoản>/data_lakehouse_mwg`, Branch `master`,
-   Main file path `dashboard/app.py`, App URL tùy chọn (vd. `mwg-lakehouse`).
-5. **Advanced settings → Python version 3.11**. Không cần secret. Cloud tự cài `dashboard/requirements.txt` (cạnh
-   `app.py`, không kèm OCR/Paddle).
-6. **Deploy**, chờ build (vài phút), mở app: sidebar ghi "Nguồn: bản chụp Gold (dashboard/snapshot)". Duyệt 6 trang.
-7. Lỗi build/chạy: xem **Manage app → Logs** ở góc phải dưới. App ngủ sau vài ngày không ai mở: bấm "Wake up".
-8. Cập nhật: mỗi lần Actions (hoặc bạn) commit bản chụp mới lên `master`, app tự tải lại. Trang Lineage trên Cloud
-   không có ảnh PDF (Bronze không lên git), chỉ hiện link gốc.
-
-## 6. Sửa tay khi OCR sai
-
-Kỳ không qua DQ được sửa bằng `config/manual_overrides.csv`: đọc số đúng **từ chính PDF gốc trong
-`data/bronze/`**, ghi `source_doc_sha256`, số trang, giá trị OCR sai (`ocr_value`) và lý do.
-Chạy lại `run_extraction` để kiểm tra DQ của kỳ đó.
-Ô gợi ý tự động (`status = pending`) chỉ được áp dụng sau khi đổi thành `confirmed`; xem nhanh bằng
-`python -m src.quality.review_overrides` (trang `review/overrides_review.html`), rồi `python run_pipeline.py --force`.
-
-Quyết định thiết kế: `docs/decisions.md`. Nhật ký lỗi: `docs/debug_log.md`.
+| Bạn muốn biết | Xem |
+|---|---|
+| Cách cài đặt, chạy, đưa lên web | [Hướng dẫn kỹ thuật](docs/huong_dan_ky_thuat.md) |
+| Kỳ nào thiếu và vì sao | [Giới hạn dữ liệu](docs/limitations.md) |
+| Kết quả kiểm tra từng kỳ | [Báo cáo chất lượng](docs/dq_report.md) |
+| Vì sao chọn cách làm này | [Nhật ký quyết định](docs/decisions.md) |
+| Các lỗi đã gặp | [Nhật ký lỗi](docs/debug_log.md) |

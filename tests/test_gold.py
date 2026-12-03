@@ -62,6 +62,15 @@ def test_fact_chi_nhan_o_gold_eligible_va_mot_scope(gold):
     assert fact.group_by(G.FACT_KEY).len()["len"].max() == 1
 
 
+def test_date_key_noi_duoc_dim_date(gold):
+    """DBG-47: tháng Int8 × 100 bị tràn, date_key của fact không khớp dim_date."""
+    tmp_path, _ = gold
+    fact = pl.read_delta(str(tmp_path / "gold" / "fact_financial"))
+    dim = pl.read_delta(str(tmp_path / "gold" / "dim_date"))
+    assert fact.join(dim, on=["date_key", "period_end"], how="anti").height == 0
+    assert 20250930 in fact["date_key"].to_list()
+
+
 def test_fact_trung_khoa_thi_khong_ghi(tmp_path):
     s = _silver()
     with pytest.raises(ValueError, match="trùng khóa"):

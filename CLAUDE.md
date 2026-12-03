@@ -8,7 +8,7 @@ Hướng dẫn dành cho Claude Code khi làm việc trong repo này. Đọc to�
 
 - **Nguồn dữ liệu chính:** tài liệu do chính MWG công bố trên trang Quan hệ nhà đầu tư `https://mwg.vn` (BCTC hợp nhất quý/bán niên/năm dạng PDF, báo cáo KQKD lũy kế tháng, báo cáo thường niên).
 - **Luồng:** crawl tự động → Bronze → Silver → Gold → Dashboard.
-- **Ràng buộc cứng: chi phí 0 đồng.** Chỉ dùng thư viện mã nguồn mở chạy local trên laptop; dịch vụ cloud chỉ được dùng bản miễn phí (GitHub Actions cho repo public, Streamlit Community Cloud).
+- **Ràng buộc cứng: chi phí 0 đồng.** Chỉ dùng thư viện mã nguồn mở chạy local trên laptop; dịch vụ cloud chỉ được dùng bản miễn phí (Streamlit Community Cloud).
 - Dữ liệu nhỏ (dưới ~50.000 dòng). Giá trị của đồ án nằm ở pipeline end-to-end từ tài liệu gốc, chất lượng dữ liệu và kiến trúc Lakehouse mở rộng được, không nằm ở "Big Data".
 
 ## 2. Tech stack (không tự ý thay đổi)
@@ -22,7 +22,7 @@ Hướng dẫn dành cho Claude Code khi làm việc trong repo này. Đọc to�
 | Truy vấn | `duckdb` + extension `delta` (`delta_scan`) |
 | Chất lượng dữ liệu | `pandera` + kiểm tra nghiệp vụ tự viết |
 | BI | `streamlit` + `plotly` |
-| Điều phối | `run_pipeline.py` + GitHub Actions cron (hoặc Windows Task Scheduler) |
+| Điều phối | `run_pipeline.py`, chạy tay (không lấy dữ liệu theo lịch) |
 | Đối soát | `vnstock` (KBS/VCI) |
 
 Quy tắc:
@@ -55,7 +55,6 @@ mwg-lakehouse/
 │   └── quality/              # checks.py
 ├── dashboard/app.py
 ├── tests/
-├── .github/workflows/crawl.yml
 ├── run_pipeline.py
 └── requirements.txt
 ```
@@ -180,7 +179,7 @@ Khi phát triển crawler, bật `requests-cache` để không gọi lại mwg.v
 - Mọi lời gọi `vnstock` nằm trong **một** adapter (`src/ingestion/vnstock_check.py`), vì API của thư viện này thay đổi giữa các phiên bản.
 - Hàm chuẩn hóa chuỗi tiếng Việt (bỏ dấu, `đ`→`d`, chữ thường, gộp khoảng trắng) dùng chung một hàm `norm()`; không viết lại.
 - Log bằng `print` có tiền tố tầng (`[crawl]`, `[bronze]`, `[DQ]`, `[gold]`) hoặc `logging` với cùng tiền tố.
-- Không commit thông tin cá nhân hay token. GitHub Actions chỉ dùng `GITHUB_TOKEN` mặc định.
+- Không commit thông tin cá nhân hay token.
 - Comment và thông điệp log có thể viết tiếng Việt; tên biến, hàm, cột dùng tiếng Anh dạng `snake_case`.
 
 ## 7. Kiểm thử và Definition of Done
@@ -202,7 +201,7 @@ Trước khi coi một thay đổi là xong:
 | 6 | Silver | Delta MERGE, đối soát vnstock, `chain_kpi` |
 | 7 | Gold | Star schema + view KPI khớp Excel |
 | 8 | Dashboard | Streamlit chạy local và trên Community Cloud |
-| 9 | Tự động hóa | GitHub Actions cron, demo Delta time travel |
+| 9 | Vận hành | Chạy tay bằng `run_pipeline.py`, demo Delta time travel |
 | 10 | Hoàn thiện | Báo cáo, slide, video demo |
 
 Ưu tiên khi thiếu thời gian: B01 + B02 hợp nhất → Gold → dashboard trước; B03, báo cáo tháng và số liệu theo chuỗi là phần mở rộng.

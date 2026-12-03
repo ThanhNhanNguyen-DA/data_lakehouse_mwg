@@ -42,8 +42,7 @@ def build_fact(silver: pl.DataFrame) -> pl.DataFrame:
     df = silver.filter(pl.col("gold_eligible") & pl.col("statement").is_in(["B01", "B02", "B03"]))
     return df.select(
         "fiscal_year", "fiscal_quarter", "period_kind", "period_end",
-        (pl.col("period_end").dt.year() * 10000 + pl.col("period_end").dt.month() * 100
-         + pl.col("period_end").dt.day()).cast(pl.Int32).alias("date_key"),
+        pl.col("period_end").dt.strftime("%Y%m%d").cast(pl.Int32).alias("date_key"),  # dt.month() là Int8: × 100 bị tràn
         "statement", "account_code", pl.lit(CONSOLIDATED[0]).alias("chain_key"), pl.lit(CONSOLIDATED[1]).alias("scope"),
         "amount_vnd", "regime", "semantic_break", "is_derived", "is_comparative", "is_manual", "source_doc_sha256",
         "source_period", "source_lang", "source_priority", "page", "value_origin", "derived_from", "gold_basis")

@@ -1,6 +1,6 @@
 """Bóc tách thật (OCR) trên 2 PDF mẫu: trang B01/B02/B03 của BCTC năm 2025 (vi) và 2018 (en).
 
-Cần Tesseract + gói vie/eng (xem README); không có thì bỏ qua.
+Cần Tesseract + gói vie/eng (xem docs/huong_dan_ky_thuat.md); không có thì bỏ qua.
 Số kỳ vọng nằm trong tests/fixtures/expected_values.csv. Cột amount_vnd để trống cho người dùng
 tự đọc từ PDF và điền; dòng còn trống không được kiểm tra. Không điền số từ trí nhớ.
 """
@@ -26,7 +26,7 @@ CASES = {  # vị trí trang báo cáo trong file mẫu (đã xem bằng mắt k
 }
 
 pytestmark = pytest.mark.skipif(not (shutil.which("tesseract") or os.environ.get("TESSERACT_CMD")),
-                                reason="chưa cài Tesseract (xem README)")
+                                reason="chưa cài Tesseract (xem docs/huong_dan_ky_thuat.md)")
 
 
 @lru_cache(maxsize=None)

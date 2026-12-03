@@ -61,7 +61,7 @@ flowchart TB
         SILVER["Silver chuẩn hóa<br/>fin_statement_long · chain_kpi<br/>Delta MERGE"]
         GOLD["Gold · Star schema · Delta Lake<br/>DuckDB · KPI"]
         DASH["Dashboard<br/>Streamlit · Plotly"]
-        ORCH["Điều phối: run_pipeline.py<br/>GitHub Actions"]
+        ORCH["Điều phối: run_pipeline.py"]
         SILVER -.-> GOLD -.-> DASH
     end
 
@@ -86,7 +86,7 @@ Các chi tiết được kiểm tra trực tiếp:
 - [Điều phối bóc tách](../src/extraction/run_extraction.py): nạp manifest, chạy nhiều process, áp dụng override, kiểm tra DQ, ghi Delta raw và báo cáo.
 - [OCR](../src/extraction/ocr.py): hai lượt OCR, đọc lớp text, cache và OCR từng cột.
 - [Dựng bảng và DQ](../src/extraction/pdf_extractor.py): dựng dòng/cột, nhận diện regime, phương trình và override.
-- `src/transform/` và `src/quality/` hiện chỉ có `__init__.py`; `dashboard/` trống. Chưa có `run_pipeline.py` hoặc workflow GitHub Actions.
+- `src/transform/` và `src/quality/` hiện chỉ có `__init__.py`; `dashboard/` trống. Chưa có `run_pipeline.py`.
 
 Ảnh được tạo bằng công cụ `image_gen`. [Prompt đầy đủ](diagrams/mwg-codebase-architecture.prompt.txt).
 

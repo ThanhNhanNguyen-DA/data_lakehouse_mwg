@@ -718,6 +718,17 @@ Mục do commit hiện tại thêm vào ghi `Commit: commit thêm mục này` (t
 - Bài học / hạn chế còn lại: pin phải lấy từ `pip freeze` của venv đã test, và kiểm cả bộ bằng `pip install --dry-run
   --ignore-installed` trước khi push. Annotation "Node.js 20 is deprecated" chỉ là cảnh báo (runner tự chạy Node 24).
 
+### DBG-47 – `date_key` của fact_financial sai, không nối được dim_date
+- Giai đoạn / tầng: Gold
+- Triệu chứng: 30/09/2025 ghi `20249906` thay vì `20250930`; 5.373/5.373 dòng fact không có `date_key` khớp dim_date.
+- Nguyên nhân gốc: `dt.month()` của Polars là Int8, nhân 100 bị tràn (300 → 44, 900 → -124).
+- Cách phát hiện: xem một dòng `v_lineage` khi lấy ví dụ cho README (03/12/2026).
+- Cách xử lý: `dt.strftime("%Y%m%d")` rồi ép Int32; dựng lại Gold và bản chụp dashboard.
+- Kiểm chứng: `tests/test_gold.py::test_date_key_noi_duoc_dim_date` trượt trên code cũ, đạt trên code mới; dòng không
+  khớp 5.373 → 0; hash các cột còn lại của fact không đổi.
+- Commit: commit thêm mục này.
+- Bài học / hạn chế còn lại: dashboard không nối qua `date_key` nên lỗi không lộ; khóa ngoại phải có test nối.
+
 ---
 
 ## Bảng tóm tắt
@@ -768,7 +779,8 @@ Mục do commit hiện tại thêm vào ghi `Commit: commit thêm mục này` (t
 | DBG-42 | bóc tách → Silver | trung bình (Q2/2026 LNST trống) | đã xử lý (hòa → thứ tự ưu tiên) |
 | DBG-44 | bóc tách → Silver | thấp (17 ô EPS) | đã sửa |
 | DBG-45 | Silver | cao (giữ số đã biết sai) | đã sửa |
-| DBG-46 | hạ tầng (CI) | cao (Actions không chạy được) | đã sửa, chưa chạy lại trên GitHub |
+| DBG-46 | hạ tầng (CI) | cao (Actions không chạy được) | đã sửa pin; Actions đã gỡ 03/12/2026, không chạy lại |
+| DBG-47 | Gold | trung bình (không nối được dim_date, số tiền không sai) | đã sửa, có test |
 | DBG-43 | Gold (KPI) | trung bình | đã sửa phần số dư; TT99 410 thiếu trong dim_account chưa sửa |
 
 ## Chỉ số chất lượng qua các lượt chạy

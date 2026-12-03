@@ -3,7 +3,7 @@
     python run_pipeline.py                  # incremental: crawl, chỉ chạy tiếp khi có tài liệu mới
     python run_pipeline.py --backfill       # lần đầu: crawl toàn bộ lịch sử
     python run_pipeline.py --force          # chạy lại bóc tách/Silver/Gold từ Bronze sẵn có, KHÔNG gọi mwg.vn
-    python run_pipeline.py --force --crawl  # crawl rồi chạy lại toàn bộ (GitHub Actions khi chọn force)
+    python run_pipeline.py --force --crawl  # crawl rồi chạy lại toàn bộ
     python run_pipeline.py --no-crawl       # bỏ bước crawl (máy offline), dùng Bronze sẵn có
 
 Chỉ khi crawl mới gọi mạng (kể cả tải lại file Bronze thiếu theo manifest, kiểm sha256). Không crawl mà thiếu file
@@ -72,7 +72,7 @@ def _steps(argv: list[str], log: dict) -> int:
         print("[pipeline] Không có tài liệu mới. Dùng --force để chạy lại bóc tách, Silver, Gold.")
         log["status"] = "no_new_docs"
         return 0
-    # repo không chứa PDF Bronze (clone mới, runner CI): tải lại theo manifest trước khi bóc tách. Thiếu file mà vẫn
+    # repo không chứa PDF Bronze (clone mới): tải lại theo manifest trước khi bóc tách. Thiếu file mà vẫn
     # chạy thì báo cáo đó biến mất khỏi Silver/Gold -> dừng thay vì ghi đè bằng dữ liệu thiếu.
     if mwg_crawler.missing_files().height and crawl:  # tải lại cũng là gọi mạng: chỉ khi được crawl
         mwg_crawler.restore_missing()
